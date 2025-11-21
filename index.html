@@ -1,0 +1,722 @@
+<!-- Chosen Palette: Warm Neutrals (Stone, Gray) with Teal accent -->
+<!-- Application Structure Plan: A tabbed, single-page application structure was chosen. Each tab corresponds to a major economic model from the report (Loanable Funds, Bond Market, Yield Curve, Keynesian). This is superior to the report's linear slide-flow because it groups all related concepts and scenarios for a single model in one interactive view. Users can select a model, then click scenario buttons (e.g., "Economic Growth", "Inflation") to see the direct cause-and-effect on the model's chart, with an accompanying text explanation. This interactive, model-centric design enhances learning and usability. -->
+<!-- Visualization & Content Choices: [Loanable Funds (Slides 6-12) -> Goal: Compare Scenarios -> Viz: Interactive Line Chart -> Interaction: Buttons update chart data (shifting D/S curves) & text -> Justification: Directly links cause (scenario) to effect (rate change) in one view -> Library: Chart.js/Canvas], [Bond Market (Slides 18-28) -> Goal: Compare Scenarios -> Viz: Interactive Line Chart -> Interaction: Buttons update chart data (shifting Bd/Bs curves) & text -> Justification: Same as above, links scenarios to bond price/interest rate -> Library: Chart.js/Canvas], [Yield Curve (Slide 30) -> Goal: Inform/Organize -> Viz: 4 small static Line Charts -> Interaction: None (static display) -> Justification: Clearly presents the 4 key patterns side-by-side. -> Library: Chart.js/Canvas], [Liquidity Premium (Slide 44) -> Goal: Compare Theories -> Viz: Static 2-Line Chart -> Interaction: None -> Justification: Visually separates "Expectations" from "Premium". -> Library: Chart.js/Canvas], [Keynesian Model (Slides 48-55) -> Goal: Compare Scenarios -> Viz: Interactive Line/Step Chart -> Interaction: Buttons update chart data (shifting Md/Ms curves) & text -> Justification: Demonstrates the Keynesian model with its vertical Ms curve. -> Library: Chart.js/Canvas] -->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Determinants of Interest Rates</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons for nice UI elements -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f7f6; /* warm neutral: stone-50 */
+        }
+        :root {
+            --c-demand: rgb(13, 148, 136); /* teal-600 */
+            --c-supply: rgb(107, 114, 128); /* gray-500 */
+            --c-demand-shift: rgb(13, 148, 136);
+            --c-supply-shift: rgb(107, 114, 128);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px; /* max-w-2xl */
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px; /* h-72 */
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px; /* md:h-80 */
+            }
+        }
+        .chart-container-sm {
+            position: relative;
+            width: 100%;
+            max-width: 300px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 200px;
+            max-height: 200px;
+        }
+        .nav-btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            font-weight: 600;
+            transition: all 0.2s ease-in-out;
+            border: 2px solid transparent;
+        }
+        .nav-btn.nav-active {
+            background-color: #f0fdfa; /* teal-50 */
+            color: #0d9488; /* teal-600 */
+            border-color: #ccfbf1; /* teal-100 */
+        }
+        .nav-btn:not(.nav-active) {
+            color: #57534e; /* stone-600 */
+        }
+        .nav-btn:not(.nav-active):hover {
+            background-color: #f5f5f4; /* stone-100 */
+            color: #44403c; /* stone-700 */
+        }
+        .scenario-btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            font-weight: 500;
+            transition: all 0.2s ease-in-out;
+            border: 1px solid #d6d3d1; /* stone-300 */
+            background-color: #ffffff;
+            color: #57534e; /* stone-600 */
+        }
+        .scenario-btn:hover {
+            background-color: #f5f5f4; /* stone-100 */
+            border-color: #a8a29e; /* stone-400 */
+        }
+        .scenario-btn.scenario-active {
+            background-color: #f0fdfa; /* teal-50 */
+            color: #0d9488; /* teal-600 */
+            border-color: #5eead4; /* teal-300 */
+            font-weight: 600;
+        }
+        /* AI Chat Styles */
+        .chat-bubble {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 50;
+            transition: all 0.3s ease;
+        }
+        .chat-window {
+            position: fixed;
+            bottom: 90px;
+            right: 20px;
+            width: 350px;
+            height: 500px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+            z-index: 50;
+            display: none;
+            flex-direction: column;
+            border: 1px solid #e7e5e4;
+            overflow: hidden;
+        }
+        .chat-messages {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 1rem;
+            background-color: #fafaf9;
+        }
+        .message {
+            margin-bottom: 0.75rem;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            max-width: 85%;
+            font-size: 0.9rem;
+        }
+        .message.user {
+            background-color: #0d9488;
+            color: white;
+            margin-left: auto;
+        }
+        .message.ai {
+            background-color: #e7e5e4;
+            color: #44403c;
+            margin-right: auto;
+        }
+        .typing-indicator::after {
+            content: '...';
+            animation: ellipsis 1.5s infinite;
+        }
+        @keyframes ellipsis {
+            0% { content: '.'; }
+            33% { content: '..'; }
+            66% { content: '...'; }
+        }
+    </style>
+</head>
+<body class="text-stone-700">
+
+    <header class="bg-white shadow-sm sticky top-0 z-10">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-bold text-stone-900">Interactive: Determinants of Interest Rates</h1>
+                <p class="text-lg text-stone-600">An interactive guide to the core economic models.</p>
+            </div>
+        </div>
+        <nav class="max-w-6xl mx-auto px-4 flex flex-wrap gap-2 border-b border-stone-200 pb-3 mt-2">
+            <button class="nav-btn nav-active" data-target="content-loanable-funds">Loanable Funds</button>
+            <button class="nav-btn" data-target="content-bond-market">Bond Market</button>
+            <button class="nav-btn" data-target="content-yield-curve">Yield Curve</button>
+            <button class="nav-btn" data-target="content-keynesian">Keynesian Model</button>
+        </nav>
+    </header>
+
+    <main class="max-w-6xl mx-auto p-4 md:p-6">
+
+        <section class="content-section" id="content-loanable-funds">
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-2xl font-bold text-stone-900 mb-3">Loanable Funds Theory</h2>
+                <p class="mb-6 text-base">This theory posits that the interest rate ($i$) is determined by the supply and demand for loanable funds. Use the standard scenarios or the <b>✨ AI Scenario Analyst</b> below to test any real-world event.</p>
+                
+                <!-- AI Scenario Input -->
+                <div class="bg-gradient-to-r from-teal-50 to-stone-50 p-4 rounded-lg border border-teal-100 mb-6">
+                    <label class="block text-sm font-semibold text-teal-800 mb-2 flex items-center gap-2">
+                        <i class="ph ph-sparkle-fill"></i> AI Scenario Analyst
+                    </label>
+                    <div class="flex gap-2">
+                        <input type="text" id="lff-ai-input" placeholder="e.g., 'A new technology boom starts' or 'Aliens donate gold'" 
+                            class="flex-1 p-2 border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm">
+                        <button id="lff-ai-btn" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-md text-sm font-semibold transition-colors flex items-center gap-2">
+                            Simulate <i class="ph ph-magic-wand"></i>
+                        </button>
+                    </div>
+                    <p class="text-xs text-stone-500 mt-2">Type any event. Gemini will analyze it and shift the curves automatically.</p>
+                </div>
+
+                <div class="flex flex-wrap gap-2 mb-6 border-t border-stone-200 pt-4">
+                    <button class="scenario-btn lff-scenario-btn scenario-active" data-scenario="reset">Reset</button>
+                    <button class="scenario-btn lff-scenario-btn" data-scenario="growth">Economic Growth</button>
+                    <button class="scenario-btn lff-scenario-btn" data-scenario="slowdown">Economic Slowdown</button>
+                    <button class="scenario-btn lff-scenario-btn" data-scenario="inflation">Expected Inflation</button>
+                    <button class="scenario-btn lff-scenario-btn" data-scenario="deficit">Budget Deficit</button>
+                    <button class="scenario-btn lff-scenario-btn" data-scenario="monetary_policy">Monetary Easing</button>
+                </div>
+
+                <div class="chart-container mb-4">
+                    <canvas id="loanableFundsChart"></canvas>
+                </div>
+                <div id="loanableFundsText" class="bg-stone-50 p-4 rounded-md border border-stone-200 text-stone-800 min-h-[80px]">
+                    <p>This chart shows the base equilibrium. The Demand curve ($D_A$) slopes down because borrowing is cheaper at lower rates. The Supply curve ($S_A$) slopes up because saving is more rewarding at higher rates.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="content-section" id="content-bond-market" style="display: none;">
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-2xl font-bold text-stone-900 mb-3">The Bond Market Model</h2>
+                <p class="mb-6 text-base">This model shows the inverse relationship between bond prices and interest rates. Use the AI tool to see how complex events affect bond prices.</p>
+                
+                <!-- AI Scenario Input -->
+                <div class="bg-gradient-to-r from-teal-50 to-stone-50 p-4 rounded-lg border border-teal-100 mb-6">
+                    <label class="block text-sm font-semibold text-teal-800 mb-2 flex items-center gap-2">
+                        <i class="ph ph-sparkle-fill"></i> AI Scenario Analyst
+                    </label>
+                    <div class="flex gap-2">
+                        <input type="text" id="bond-ai-input" placeholder="e.g., 'Political instability rises' or 'Stock market crashes'" 
+                            class="flex-1 p-2 border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm">
+                        <button id="bond-ai-btn" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-md text-sm font-semibold transition-colors flex items-center gap-2">
+                            Simulate <i class="ph ph-magic-wand"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2 mb-6 border-t border-stone-200 pt-4">
+                    <button class="scenario-btn bond-scenario-btn scenario-active" data-scenario="reset">Reset</button>
+                    <button class="scenario-btn bond-scenario-btn" data-scenario="expansion">Business Expansion</button>
+                    <button class="scenario-btn bond-scenario-btn" data-scenario="inflation">Expected Inflation</button>
+                    <button class="scenario-btn bond-scenario-btn" data-scenario="wealth">Increase in Wealth</button>
+                    <button class="scenario-btn bond-scenario-btn" data-scenario="risk">Bonds Become Riskier</button>
+                </div>
+
+                <div class="chart-container mb-4">
+                    <canvas id="bondMarketChart"></canvas>
+                </div>
+                <div id="bondMarketText" class="bg-stone-50 p-4 rounded-md border border-stone-200 text-stone-800 min-h-[80px]">
+                    <p>This chart shows the bond market equilibrium. The Bond Demand curve ($B^d$) slopes down (people buy more bonds at lower prices). The Bond Supply curve ($B^s$) slopes up (issuers sell more bonds at higher prices). Remember: Bond Price $\uparrow$ = Interest Rate $\downarrow$.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="content-section" id="content-yield-curve" style="display: none;">
+            <div class="bg-white p-6 rounded-lg shadow mb-6">
+                <h2 class="text-2xl font-bold text-stone-900 mb-3">The Term Structure: Yield Curve Shapes</h2>
+                <p class="mb-6 text-base">The yield curve plots the interest rates (yields) of bonds with equal credit quality but different maturity dates.</p>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="text-center">
+                        <h3 class="font-semibold text-stone-800">Normal (Upward Sloping)</h3>
+                        <div class="chart-container-sm"><canvas id="yc-normal"></canvas></div>
+                        <p class="text-sm mt-2">Long-term rates are higher than short-term rates. Signals normal economic expansion.</p>
+                    </div>
+                    <div class="text-center">
+                        <h3 class="font-semibold text-stone-800">Inverted (Downward Sloping)</h3>
+                        <div class="chart-container-sm"><canvas id="yc-inverted"></canvas></div>
+                        <p class="text-sm mt-2">Short-term rates are higher than long-term rates. Often signals an upcoming recession.</p>
+                    </div>
+                    <div class="text-center">
+                        <h3 class="font-semibold text-stone-800">Flat</h3>
+                        <div class="chart-container-sm"><canvas id="yc-flat"></canvas></div>
+                        <p class="text-sm mt-2">Rates are similar across all maturities. Signals an uncertain economic transition.</p>
+                    </div>
+                    <div class="text-center">
+                        <h3 class="font-semibold text-stone-800">Humped</h3>
+                        <div class="chart-container-sm"><canvas id="yc-humped"></canvas></div>
+                        <p class="text-sm mt-2">Mid-term rates are highest. Less common, signals uncertainty about future rates.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-2xl font-bold text-stone-900 mb-3">Liquidity Premium Theory</h2>
+                <p class="mb-6 text-base">This theory states that the yield curve is a combination of (1) the market's expectations of future rates and (2) a "liquidity premium" that investors demand for holding less-liquid, riskier long-term bonds.</p>
+                
+                <div class="chart-container mb-4">
+                    <canvas id="liquidityPremiumChart"></canvas>
+                </div>
+                <div class="bg-stone-50 p-4 rounded-md border border-stone-200 text-stone-800">
+                    <p>The total observed yield (top curve) is the sum of the market's pure expectations (bottom curve) and the liquidity premium (shaded area), which grows larger with maturity.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="content-section" id="content-keynesian" style="display: none;">
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-2xl font-bold text-stone-900 mb-3">Keynesian Liquidity Preference Model</h2>
+                <p class="mb-6 text-base">John Maynard Keynes proposed that the interest rate is determined by the supply and demand for *money*.</p>
+                
+                <div class="flex flex-wrap gap-2 mb-6 border-t border-stone-200 pt-4">
+                    <button class="scenario-btn keynes-scenario-btn scenario-active" data-scenario="reset">Reset</button>
+                    <button class="scenario-btn keynes-scenario-btn" data-scenario="income_rise">Income Rises</button>
+                    <button class="scenario-btn keynes-scenario-btn" data-scenario="price_rise">Price Level Rises</button>
+                    <button class="scenario-btn keynes-scenario-btn" data-scenario="money_supply">Central Bank $\uparrow$ $M^s$</button>
+                </div>
+
+                <div class="chart-container mb-4">
+                    <canvas id="keynesianChart"></canvas>
+                </div>
+                <div id="keynesianText" class="bg-stone-50 p-4 rounded-md border border-stone-200 text-stone-800">
+                    <p>This chart shows the base equilibrium. The Central Bank has fixed the Money Supply (vertical line). The equilibrium rate is where the public's Money Demand meets this fixed supply.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- AI Chat Bubble -->
+    <button id="chat-toggle" class="chat-bubble bg-teal-600 hover:bg-teal-700 text-white p-4 rounded-full shadow-lg flex items-center justify-center gap-2 font-semibold">
+        <i class="ph ph-chat-dots text-xl"></i> Ask the Economist
+    </button>
+
+    <!-- AI Chat Window -->
+    <div id="chat-window" class="chat-window">
+        <div class="bg-teal-600 text-white p-3 flex justify-between items-center">
+            <h3 class="font-semibold flex items-center gap-2"><i class="ph ph-student"></i> Economics Tutor</h3>
+            <button id="chat-close" class="hover:text-teal-200"><i class="ph ph-x"></i></button>
+        </div>
+        <div id="chat-messages" class="chat-messages">
+            <div class="message ai">Hello! I am your AI Economics Tutor. I see you are looking at the <b>Loanable Funds</b> model. Ask me anything about it!</div>
+        </div>
+        <div class="p-3 border-t border-stone-200 bg-white flex gap-2">
+            <input type="text" id="chat-input" placeholder="Ask a question..." 
+                class="flex-1 p-2 border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
+                onkeypress="if(event.key === 'Enter') document.getElementById('chat-send').click()">
+            <button id="chat-send" class="bg-teal-600 hover:bg-teal-700 text-white p-2 rounded-md transition-colors">
+                <i class="ph ph-paper-plane-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <footer class="text-center p-6 mt-12 text-stone-500 text-sm">
+        A single-page application based on "Determination of Interest Rates." Powered by Gemini API.
+    </footer>
+
+    <script>
+        // PASTE YOUR API KEY BELOW between the quotes
+        const apiKey = "AIzaSyCCuSqRIc0eE8Ca3M7K4WW8eyttQwH5wqI"; 
+
+        // --- GEMINI API HELPER ---
+        async function callGemini(prompt, systemPrompt, jsonMode = false) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+
+            if (jsonMode) {
+                payload.generationConfig = {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            demandShift: { type: "INTEGER", description: "Integer between -5 and 5" },
+                            supplyShift: { type: "INTEGER", description: "Integer between -5 and 5" },
+                            explanation: { type: "STRING" }
+                        }
+                    }
+                };
+            }
+
+            // Exponential backoff retry logic
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            for (let i = 0; i <= 5; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    
+                    const data = await response.json();
+                    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    
+                    if (jsonMode) return JSON.parse(text);
+                    return text;
+                } catch (e) {
+                    if (i === 5) {
+                        console.error("Gemini API Error:", e);
+                        return jsonMode ? { demandShift: 0, supplyShift: 0, explanation: "Error connecting to AI." } : "I'm having trouble connecting right now.";
+                    }
+                    await new Promise(r => setTimeout(r, delays[i]));
+                }
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+
+            // --- CHART SETUP ---
+            const CHART_TOOLTIP_CALLBACKS = {
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            title: function(tooltipItems) {
+                                const item = tooltipItems[0];
+                                let label = item.chart.data.labels[item.dataIndex];
+                                if (Array.isArray(label)) return label.join(' ');
+                                return label;
+                            }
+                        }
+                    },
+                    legend: { labels: { filter: item => !item.text.includes('Base') } }
+                },
+                maintainAspectRatio: false,
+                responsive: true,
+            };
+
+            const DEMAND_COLOR = 'rgb(13, 148, 136)';
+            const SUPPLY_COLOR = 'rgb(107, 114, 128)';
+            const DEMAND_SHIFT_COLOR = 'rgb(6, 78, 79)';
+            const SUPPLY_SHIFT_COLOR = 'rgb(55, 65, 81)';
+
+            let lffChart, bondChart, keynesChart;
+            let activeTab = "Loanable Funds"; // Tracks current view for AI chat context
+            
+            const lffBaseData = {
+                demand: [10, 8, 6, 4, 2, 0],
+                supply: [0, 2, 4, 6, 8, 10],
+                labels: ['0', '100', '200', '300', '400', '500']
+            };
+            const bondBaseData = {
+                demand: [100, 95, 90, 85, 80],
+                supply: [80, 85, 90, 95, 100],
+                labels: ['750 (33%)', '800 (25%)', '850 (17.6%)', '900 (11.1%)', '950 (5.3%)']
+            };
+            const keynesBaseData = {
+                demand: [25, 20, 15, 10, 5],
+                supply: [15, 15, 15, 15, 15],
+                labels: ['100', '200', '300', '400', '500']
+            };
+
+            // --- INIT CHARTS ---
+            function initLoanableFundsChart() {
+                const ctx = document.getElementById('loanableFundsChart').getContext('2d');
+                lffChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: lffBaseData.labels,
+                        datasets: [
+                            { label: 'Demand (D_A)', data: lffBaseData.demand, borderColor: DEMAND_COLOR, borderWidth: 2, tension: 0.1 },
+                            { label: 'Supply (S_A)', data: lffBaseData.supply, borderColor: SUPPLY_COLOR, borderWidth: 2, tension: 0.1 },
+                            { label: 'Shifted Demand (D_2)', data: [], borderColor: DEMAND_SHIFT_COLOR, borderWidth: 3, borderDash: [5, 5], tension: 0.1 },
+                            { label: 'Shifted Supply (S_2)', data: [], borderColor: SUPPLY_SHIFT_COLOR, borderWidth: 3, borderDash: [5, 5], tension: 0.1 }
+                        ]
+                    },
+                    options: { ...CHART_TOOLTIP_CALLBACKS, scales: { y: { title: { display: true, text: 'Interest Rate (i)' } }, x: { title: { display: true, text: 'Quantity of Loanable Funds' } } } }
+                });
+            }
+
+            function initBondMarketChart() {
+                const ctx = document.getElementById('bondMarketChart').getContext('2d');
+                bondChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: bondBaseData.labels,
+                        datasets: [
+                            { label: 'Demand (B^d)', data: bondBaseData.demand, borderColor: DEMAND_COLOR, borderWidth: 2, tension: 0.1 },
+                            { label: 'Supply (B^s)', data: bondBaseData.supply, borderColor: SUPPLY_COLOR, borderWidth: 2, tension: 0.1 },
+                            { label: 'Shifted Demand (B^d_2)', data: [], borderColor: DEMAND_SHIFT_COLOR, borderWidth: 3, borderDash: [5, 5], tension: 0.1 },
+                            { label: 'Shifted Supply (B^s_2)', data: [], borderColor: SUPPLY_SHIFT_COLOR, borderWidth: 3, borderDash: [5, 5], tension: 0.1 }
+                        ]
+                    },
+                    options: { ...CHART_TOOLTIP_CALLBACKS, scales: { y: { title: { display: true, text: 'Bond Price (P)' } }, x: { title: { display: true, text: 'Quantity of Bonds (P, i%)' } } } }
+                });
+            }
+
+            function initKeynesianChart() {
+                const ctx = document.getElementById('keynesianChart').getContext('2d');
+                keynesChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: keynesBaseData.labels,
+                        datasets: [
+                            { label: 'Money Demand (M^d)', data: keynesBaseData.demand, borderColor: DEMAND_COLOR, borderWidth: 2, tension: 0.1 },
+                            { label: 'Money Supply (M^s)', data: keynesBaseData.supply, borderColor: SUPPLY_COLOR, borderWidth: 3, stepped: true },
+                            { label: 'Shifted Demand (M^d_2)', data: [], borderColor: DEMAND_SHIFT_COLOR, borderWidth: 3, borderDash: [5, 5], tension: 0.1 },
+                            { label: 'Shifted Supply (M^s_2)', data: [], borderColor: SUPPLY_SHIFT_COLOR, borderWidth: 3, borderDash: [5, 5], stepped: true }
+                        ]
+                    },
+                    options: { ...CHART_TOOLTIP_CALLBACKS, scales: { y: { title: { display: true, text: 'Interest Rate (i)' } }, x: { title: { display: true, text: 'Quantity of Money (M)' } } } }
+                });
+            }
+            
+            function initYieldCurveCharts() {
+                const ycOptions = { ...CHART_TOOLTIP_CALLBACKS, scales: { y: { title: { display: true, text: 'Yield' } }, x: { title: { display: true, text: 'Maturity' } } }, plugins: { ...CHART_TOOLTIP_CALLBACKS.plugins, legend: { display: false } } };
+                new Chart(document.getElementById('yc-normal').getContext('2d'), { type: 'line', data: { labels: ['3m', '2y', '5y', '10y', '30y'], datasets: [{ data: [1.0, 2.0, 2.5, 3.0, 3.5], borderColor: DEMAND_COLOR, tension: 0.3, borderWidth: 2 }] }, options: ycOptions });
+                new Chart(document.getElementById('yc-inverted').getContext('2d'), { type: 'line', data: { labels: ['3m', '2y', '5y', '10y', '30y'], datasets: [{ data: [4.0, 3.0, 2.5, 2.2, 2.0], borderColor: 'rgb(220, 38, 38)', tension: 0.3, borderWidth: 2 }] }, options: ycOptions });
+                new Chart(document.getElementById('yc-flat').getContext('2d'), { type: 'line', data: { labels: ['3m', '2y', '5y', '10y', '30y'], datasets: [{ data: [2.5, 2.5, 2.5, 2.5, 2.5], borderColor: SUPPLY_COLOR, tension: 0.1, borderWidth: 2 }] }, options: ycOptions });
+                new Chart(document.getElementById('yc-humped').getContext('2d'), { type: 'line', data: { labels: ['3m', '2y', '5y', '10y', '30y'], datasets: [{ data: [2.0, 2.8, 3.0, 2.7, 2.5], borderColor: 'rgb(234, 179, 8)', tension: 0.3, borderWidth: 2 }] }, options: ycOptions });
+                
+                new Chart(document.getElementById('liquidityPremiumChart').getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: ['0', '5', '10', '15', '20', '25', '30'],
+                        datasets: [
+                            { label: 'Expectations Theory', data: [1.0, 1.5, 1.8, 2.0, 2.1, 2.2, 2.25], borderColor: SUPPLY_COLOR, tension: 0.4, borderWidth: 2 },
+                            { label: 'Liquidity Premium Curve', data: [1.0, 1.7, 2.2, 2.6, 2.9, 3.1, 3.2], borderColor: DEMAND_COLOR, backgroundColor: 'rgba(13, 148, 136, 0.1)', fill: true, tension: 0.4, borderWidth: 2 }
+                        ]
+                    },
+                    options: { ...CHART_TOOLTIP_CALLBACKS, scales: { y: { title: { display: true, text: 'Interest Rate (i)' } }, x: { title: { display: true, text: 'Years to Maturity (n)' } } } }
+                });
+            }
+
+            initLoanableFundsChart();
+            initBondMarketChart();
+            initYieldCurveCharts();
+            initKeynesianChart();
+
+            // --- NAVIGATION ---
+            function handleNav() {
+                const navBtns = document.querySelectorAll('.nav-btn');
+                const sections = document.querySelectorAll('.content-section');
+                navBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const targetId = btn.dataset.target;
+                        activeTab = btn.textContent; // Update context for AI Chat
+                        
+                        // Reset Chat intro
+                        document.querySelector('.message.ai').innerHTML = `Hello! I am your AI Economics Tutor. I see you are looking at the <b>${activeTab}</b> model. Ask me anything about it!`;
+
+                        navBtns.forEach(b => b.classList.remove('nav-active'));
+                        btn.classList.add('nav-active');
+                        sections.forEach(s => {
+                            s.style.display = s.id === targetId ? 'block' : 'none';
+                        });
+                    });
+                });
+            }
+            handleNav();
+
+            // --- SCENARIO & AI ANALYST LOGIC (LOANABLE FUNDS) ---
+            async function updateLFFChart(demandShift, supplyShift, text) {
+                const buttons = document.querySelectorAll('.lff-scenario-btn');
+                buttons.forEach(b => b.classList.remove('scenario-active'));
+                
+                // Shift logic
+                if (demandShift !== 0) {
+                    lffChart.data.datasets[2].data = lffBaseData.demand.map(d => d + demandShift);
+                } else {
+                    lffChart.data.datasets[2].data = [];
+                }
+                
+                if (supplyShift !== 0) {
+                    lffChart.data.datasets[3].data = lffBaseData.supply.map(s => s + supplyShift);
+                } else {
+                    lffChart.data.datasets[3].data = [];
+                }
+                
+                lffChart.update();
+                document.getElementById('loanableFundsText').innerHTML = `<p>${text}</p>`;
+            }
+
+            document.getElementById('lff-ai-btn').addEventListener('click', async () => {
+                const input = document.getElementById('lff-ai-input');
+                const query = input.value;
+                if (!query) return;
+
+                const btn = document.getElementById('lff-ai-btn');
+                btn.innerHTML = `<i class="ph ph-spinner ph-spin"></i> Analyzing...`;
+                
+                const systemPrompt = "You are an expert economist analyzing the Loanable Funds Market. Based on the user's scenario, determine the shift in Demand (D) and Supply (S) curves on a scale of -5 (Left) to +5 (Right). 0 means no shift. Provide a concise explanation (max 2 sentences).";
+                const prompt = `Scenario: ${query}. Return JSON.`;
+                
+                const result = await callGemini(prompt, systemPrompt, true);
+                
+                updateLFFChart(result.demandShift, result.supplyShift, `<b>✨ AI Analysis:</b> ${result.explanation}`);
+                btn.innerHTML = `Simulate <i class="ph ph-magic-wand"></i>`;
+            });
+
+            function handleLFFScenarios() {
+                const buttons = document.querySelectorAll('.lff-scenario-btn');
+                buttons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const scenario = btn.dataset.scenario;
+                        let dShift = 0, sShift = 0, text = "";
+
+                        switch (scenario) {
+                            case 'growth': dShift = 2; text = "<b>Economic Growth:</b> Businesses are optimistic and demand more funds. The Demand curve shifts right ($D_A \\to D_2$), leading to a <b>higher</b> equilibrium interest rate."; break;
+                            case 'slowdown': dShift = -2; text = "<b>Economic Slowdown:</b> Businesses are pessimistic and demand fewer funds. The Demand curve shifts left ($D_A \\to D_2$), leading to a <b>lower</b> equilibrium interest rate."; break;
+                            case 'inflation': dShift = 2; sShift = -2; text = "<b>Expected Inflation (Fisher Effect):</b> Borrowers demand more (to pay back with cheaper money) and savers supply less (to avoid losing purchasing power). $D_A$ shifts right and $S_A$ shifts left, leading to a <b>much higher</b> equilibrium interest rate."; break;
+                            case 'deficit': dShift = 1.5; text = "<b>Budget Deficit:</b> The government borrows more, increasing total demand. The Demand curve shifts right ($D_A \\to D_2$), leading to a <b>higher</b> interest rate (the 'crowding out' effect)."; break;
+                            case 'monetary_policy': sShift = 2; text = "<b>Monetary Easing:</b> The central bank increases the money supply. The Supply of funds shifts right ($S_A \\to S_2$), leading to a <b>lower</b> equilibrium interest rate."; break;
+                            case 'reset': text = "This chart shows the base equilibrium. The Demand curve ($D_A$) slopes down because borrowing is cheaper at lower rates. The Supply curve ($S_A$) slopes up because saving is more rewarding at higher rates."; break;
+                        }
+                        updateLFFChart(dShift, sShift, text);
+                        btn.classList.add('scenario-active');
+                    });
+                });
+            }
+            handleLFFScenarios();
+
+            // --- SCENARIO & AI ANALYST LOGIC (BOND MARKET) ---
+            async function updateBondChart(demandShift, supplyShift, text) {
+                const buttons = document.querySelectorAll('.bond-scenario-btn');
+                buttons.forEach(b => b.classList.remove('scenario-active'));
+
+                if (demandShift !== 0) {
+                    bondChart.data.datasets[2].data = bondBaseData.demand.map(d => d + demandShift);
+                } else {
+                    bondChart.data.datasets[2].data = [];
+                }
+
+                if (supplyShift !== 0) {
+                    bondChart.data.datasets[3].data = bondBaseData.supply.map(s => s + supplyShift);
+                } else {
+                    bondChart.data.datasets[3].data = [];
+                }
+
+                bondChart.update();
+                document.getElementById('bondMarketText').innerHTML = `<p>${text}</p>`;
+            }
+
+            document.getElementById('bond-ai-btn').addEventListener('click', async () => {
+                const input = document.getElementById('bond-ai-input');
+                const query = input.value;
+                if (!query) return;
+
+                const btn = document.getElementById('bond-ai-btn');
+                btn.innerHTML = `<i class="ph ph-spinner ph-spin"></i> Analyzing...`;
+                
+                const systemPrompt = "You are an expert economist analyzing the Bond Market. Based on the user's scenario, determine the shift in Bond Demand (Bd) and Bond Supply (Bs) curves on a scale of -10 (Left) to +10 (Right). 0 means no shift. Provide a concise explanation (max 2 sentences).";
+                const prompt = `Scenario: ${query}. Return JSON.`;
+                
+                const result = await callGemini(prompt, systemPrompt, true);
+                
+                updateBondChart(result.demandShift, result.supplyShift, `<b>✨ AI Analysis:</b> ${result.explanation}`);
+                btn.innerHTML = `Simulate <i class="ph ph-magic-wand"></i>`;
+            });
+
+            function handleBondScenarios() {
+                const buttons = document.querySelectorAll('.bond-scenario-btn');
+                buttons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const scenario = btn.dataset.scenario;
+                        let dShift = 0, sShift = 0, text = "";
+
+                        switch (scenario) {
+                            case 'expansion': dShift = 5; sShift = 10; text = "<b>Business Expansion:</b> Firms issue more bonds to invest ($B^s$ shifts right). Wealth also increases ($B^d$ shifts right). Because supply shifts more than demand, the equilibrium bond price <b>falls</b>, and the interest rate <b>rises</b>."; break;
+                            case 'inflation': dShift = -5; sShift = 5; text = "<b>Expected Inflation:</b> Bonds become less attractive (lower real return), so $B^d$ shifts left. Firms issue more bonds (real cost of borrowing is lower), so $B^s$ shifts right. Both shifts cause the bond price to <b>fall</b>, and the interest rate to <b>rise</b>."; break;
+                            case 'wealth': dShift = 5; text = "<b>Increase in Wealth:</b> People have more to save, so demand for bonds increases. $B^d$ shifts right, causing the bond price to <b>rise</b> and the interest rate to <b>fall</b>."; break;
+                            case 'risk': dShift = -5; text = "<b>Bonds Become Riskier:</b> Investors flee to other assets. $B^d$ shifts left, causing the bond price to <b>fall</b> and the interest rate to <b>rise</b>."; break;
+                            case 'reset': text = "This chart shows the bond market equilibrium. Remember: Bond Price $\\uparrow$ = Interest Rate $\\downarrow$."; break;
+                        }
+                        updateBondChart(dShift, sShift, text);
+                        btn.classList.add('scenario-active');
+                    });
+                });
+            }
+            handleBondScenarios();
+            
+            // --- KEYNESIAN SCENARIOS (Standard only) ---
+            function handleKeynesScenarios() {
+                const buttons = document.querySelectorAll('.keynes-scenario-btn');
+                const textEl = document.getElementById('keynesianText');
+                buttons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        buttons.forEach(b => b.classList.remove('scenario-active'));
+                        btn.classList.add('scenario-active');
+
+                        keynesChart.data.datasets[0].data = keynesBaseData.demand;
+                        keynesChart.data.datasets[1].data = keynesBaseData.supply;
+                        keynesChart.data.datasets[2].data = [];
+                        keynesChart.data.datasets[3].data = [];
+                        
+                        let text = "";
+                        const scenario = btn.dataset.scenario;
+
+                        switch (scenario) {
+                            case 'income_rise': keynesChart.data.datasets[2].data = keynesBaseData.demand.map(d => d + 5); text = "<b>Income Rises:</b> People conduct more transactions and hold more money. Money Demand ($M^d$) shifts right, leading to a <b>higher</b> equilibrium interest rate."; break;
+                            case 'price_rise': keynesChart.data.datasets[2].data = keynesBaseData.demand.map(d => d + 4); text = "<b>Price Level Rises:</b> People need more money for the same transactions. Money Demand ($M^d$) shifts right, leading to a <b>higher</b> equilibrium interest rate."; break;
+                            case 'money_supply': keynesChart.data.datasets[3].data = keynesBaseData.supply.map(s => s + 100); text = "<b>Central Bank Increases Money Supply:</b> The vertical Money Supply ($M^s$) curve shifts right, leading to a <b>lower</b> equilibrium interest rate (this is the 'liquidity effect')."; break;
+                            case 'reset': text = "This chart shows the base equilibrium. The Central Bank has fixed the Money Supply (vertical line). The equilibrium rate is where the public's Money Demand meets this fixed supply."; break;
+                        }
+                        keynesChart.update();
+                        textEl.innerHTML = `<p>${text}</p>`;
+                    });
+                });
+            }
+            handleKeynesScenarios();
+
+            // --- AI CHAT FUNCTIONALITY ---
+            const chatToggle = document.getElementById('chat-toggle');
+            const chatWindow = document.getElementById('chat-window');
+            const chatClose = document.getElementById('chat-close');
+            const chatInput = document.getElementById('chat-input');
+            const chatSend = document.getElementById('chat-send');
+            const chatMessages = document.getElementById('chat-messages');
+
+            chatToggle.addEventListener('click', () => {
+                chatWindow.style.display = 'flex';
+                chatToggle.style.display = 'none';
+            });
+
+            chatClose.addEventListener('click', () => {
+                chatWindow.style.display = 'none';
+                chatToggle.style.display = 'flex';
+            });
+
+            chatSend.addEventListener('click', async () => {
+                const text = chatInput.value;
+                if (!text) return;
+
+                // Add user message
+                chatMessages.innerHTML += `<div class="message user">${text}</div>`;
+                chatInput.value = '';
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+
+                // Add loading
+                const loadingId = 'loading-' + Date.now();
+                chatMessages.innerHTML += `<div id="${loadingId}" class="message ai typing-indicator">Thinking</div>`;
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+
+                const systemPrompt = `You are a helpful Economics Tutor specializing in the Determinants of Interest Rates. The user is currently viewing the "${activeTab}" model. Keep your answer concise (under 30 words if possible).`;
+                const response = await callGemini(text, systemPrompt, false);
+
+                document.getElementById(loadingId).remove();
+                chatMessages.innerHTML += `<div class="message ai">${response}</div>`;
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            });
+
+        });
+    </script>
+</body>
+</html>
